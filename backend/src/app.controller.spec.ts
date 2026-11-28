@@ -1,22 +1,16 @@
-import { Test, TestingModule } from '@nestjs/testing';
+
+import { describe, it, expect, vi } from 'vitest';
 import { AppController } from './app.controller.js';
-import { AppService } from './app.service.js';
 
 describe('AppController', () => {
-  let appController: AppController;
+  it('should return health status', () => {
+    const appService = {
+      getHealth: vi.fn().mockReturnValue({ status: 'ok' }),
+    };
 
-  beforeEach(async () => {
-    const app: TestingModule = await Test.createTestingModule({
-      controllers: [AppController],
-      providers: [AppService],
-    }).compile();
+    const appController = new AppController(appService as any);
 
-    appController = app.get<AppController>(AppController);
-  });
-
-  describe('root', () => {
-    it('should return "Hello World!"', () => {
-      expect(appController.getHello()).toBe('Hello World!');
-    });
+    expect(appController.getHealth()).toEqual({ status: 'ok' });
+    expect(appService.getHealth).toHaveBeenCalled();
   });
 });
