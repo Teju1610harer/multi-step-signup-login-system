@@ -52,10 +52,13 @@ type UserProfile = {
 
 function App() {
   const [showLogin, setShowLogin] = useState(false);
+  const [showHome, setShowHome] = useState(!Boolean(localStorage.getItem('accessToken')));
+  const [showSuccess, setShowSuccess] = useState(false);
   const [signupEmail, setSignupEmail] = useState('');
-const [otp, setOtp] = useState('');
-const [otpLoading, setOtpLoading] = useState(false);
-const [otpMessage, setOtpMessage] = useState('');
+  const [otp, setOtp] = useState('');
+  const [otpLoading, setOtpLoading] = useState(false);
+  const [otpMessage, setOtpMessage] = useState('');
+
   // Signup steps
   const [currentStep, setCurrentStep] = useState(1);
   const [userId, setUserId] = useState<number | null>(null);
@@ -242,14 +245,16 @@ const [otpMessage, setOtpMessage] = useState('');
       }
 
       if (!result.uploadToken) {
-  throw new Error('Upload token was not received from backend');
-}
+        throw new Error('Upload token was not received from backend');
+      }
 
-setUserId(result.user.id);
-setSignupEmail(data.email);
-setUploadToken(result.uploadToken);
-setCurrentStep(2);
-      
+      setUserId(result.user.id);
+      setSignupEmail(data.email);
+      setUploadToken(result.uploadToken);
+      setCurrentStep(2);
+      setShowHome(false);
+      setShowLogin(false);
+
       alert('Personal information saved! Upload your documents now.');
 
       console.log('Signup response:', result);
@@ -294,7 +299,6 @@ setCurrentStep(2);
 
     const formData = new FormData();
 
-    // These names must match backend controller
     formData.append('profilePhoto', profileImage);
     formData.append('identityDocument', identityProof);
     formData.append('addressProof', addressProof);
@@ -305,20 +309,20 @@ setCurrentStep(2);
     try {
       const token = uploadToken;
 
-if (!token) {
-  throw new Error('Please login first to upload documents.');
-}
+      if (!token) {
+        throw new Error('Please login first to upload documents.');
+      }
 
-const response = await fetch(
-  `http://localhost:3000/auth/${userId}/documents`,
-  {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-    body: formData,
-  }
-);
+      const response = await fetch(
+        `http://localhost:3000/auth/${userId}/documents`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+          body: formData,
+        }
+      );
 
       const result = await response.json();
 
@@ -414,7 +418,9 @@ const response = await fetch(
       setOtp('');
       setOtpMessage('');
       setCurrentStep(1);
-      setShowLogin(true);
+      setShowSuccess(true);
+      setShowLogin(false);
+      setShowHome(false);
     } catch (error) {
       alert(error instanceof Error ? error.message : 'OTP verification failed');
     } finally {
@@ -451,6 +457,8 @@ const response = await fetch(
 
       setIsLoggedIn(true);
       setShowLogin(false);
+      setShowHome(false);
+      setShowSuccess(false);
 
       alert(`Login successful! Welcome ${result.user.fullName}`);
     } catch (error) {
@@ -467,109 +475,200 @@ const response = await fetch(
     localStorage.removeItem('accessToken');
     setIsLoggedIn(false);
     setShowLogin(true);
+    setShowHome(false);
+    setShowSuccess(false);
     setProfile(null);
     setProfileError('');
 
     alert('You have been logged out successfully!');
   };
 
+  // Shared registration header
+  const RegistrationHeader = () => (
+    <header className="registration-header">
+      <div className="header-top">
+        <span className="brand">KINORA</span>
+        <span className="header-contact">Secure identity onboarding</span>
+      </div>
+      <h1>Create Your KINORA Account</h1>
+      <p>A secure and simple way to verify your identity, manage your documents, and access personalized services.</p>
+      <ul className="hero-points">
+        <li><span>✓</span> Multi-step registration</li>
+        <li><span>✓</span> Secure document upload</li>
+        <li><span>✓</span> Email verification with OTP</li>
+        <li><span>✓</span> Protected account access</li>
+      </ul>
+      <div className="hero-note">SECURE IDENTITY ONBOARDING</div>
+    </header>
+  );
+
+  // Signup step navigation
+  const StepNavigation = () => (
+    <nav className="step-navigation" aria-label="Signup progress">
+      {[
+        { number: 1, label: 'Your Profile' },
+        { number: 2, label: 'Documents' },
+        { number: 3, label: 'Email Verification' },
+      ].map((step) => (
+        <div
+          className={`step-tab ${
+            currentStep === step.number ? 'current' : ''
+          } ${
+            currentStep > step.number ? 'completed' : ''
+          }`}
+          key={step.number}
+        >
+          <span className="step-number">
+            {currentStep > step.number ? '✓' : step.number}
+          </span>
+          <span>{step.label}</span>
+        </div>
+      ))}
+    </nav>
+  );
+
   // Profile screen
   if (isLoggedIn) {
     return (
       <div className="page-container">
-        <div className="signup-card">
-          <h1>My Profile</h1>
+        <main className="app-shell profile-shell">
+          <RegistrationHeader />
 
-          {profileLoading && (
-            <p>Loading your profile...</p>
-          )}
+          <section className="content-panel">
+            <h2>My Profile</h2>
 
-          {profileError && (
-            <p className="error">{profileError}</p>
-          )}
+            {profileLoading && <p>Loading your profile...</p>}
+            {profileError && <p className="error">{profileError}</p>}
 
-          {profile && (
-            <div className="profile-details">
-              <p>
-                <strong>Full Name:</strong> {profile.fullName}
-              </p>
+            {profile && (
+              <div className="profile-details">
+                <p><strong>Full Name:</strong> {profile.fullName}</p>
+                <p><strong>Email:</strong> {profile.email}</p>
+                <p><strong>Mobile:</strong> {profile.mobile}</p>
+                <p><strong>Gender:</strong> {profile.gender}</p>
+                <p>
+                  <strong>Date of Birth:</strong>{' '}
+                  {new Date(profile.dob).toLocaleDateString()}
+                </p>
+                <p><strong>Bio:</strong> {profile.bio || 'Not provided'}</p>
+                <p>
+                  <strong>Email Verified:</strong>{' '}
+                  {profile.isVerified ? 'Yes' : 'No'}
+                </p>
+              </div>
+            )}
 
-              <p>
-                <strong>Email:</strong> {profile.email}
-              </p>
-
-              <p>
-                <strong>Mobile:</strong> {profile.mobile}
-              </p>
-
-              <p>
-                <strong>Gender:</strong> {profile.gender}
-              </p>
-
-              <p>
-                <strong>Date of Birth:</strong>{' '}
-                {new Date(profile.dob).toLocaleDateString()}
-              </p>
-
-              <p>
-                <strong>Bio:</strong> {profile.bio || 'Not provided'}
-              </p>
-
-              <p>
-                <strong>Email Verified:</strong>{' '}
-                {profile.isVerified ? 'Yes' : 'No'}
-              </p>
-            </div>
-          )}
-
-          <button type="button" onClick={handleLogout}>
-            Logout
-          </button>
-        </div>
+            <button type="button" onClick={handleLogout}>
+              Logout
+            </button>
+          </section>
+        </main>
       </div>
     );
   }
 
   // Signup and Login screens
+
+  // New Kinora home page
+  if (showHome && !showLogin && !showSuccess) {
+    return (
+      <div className="kinora-home">
+        <header className="home-nav">
+          <a className="kinora-wordmark" href="#home"><span>K</span> KINORA</a>
+          <nav><a href="#how-it-works">How it works</a><a href="#our-promise">Our promise</a>
+            <button type="button" onClick={() => { setShowHome(false); setShowLogin(true); }}>Log in ↗</button>
+          </nav>
+        </header>
+        <section className="home-hero">
+          <div className="home-copy">
+            <span className="eyebrow">A DIGITAL IDENTITY EXPERIENCE</span>
+            <h1>Make your identity feel <em>at home.</em></h1>
+            <p>A considered, secure way to bring your personal details and essential documents together. Start once, verify simply, and move forward confidently.</p>
+            <div className="home-actions">
+              <button className="primary-button" type="button" onClick={() => { setShowHome(false); setShowLogin(false); setCurrentStep(1); }}>Create your account <span>→</span></button>
+              <button className="home-login-link" type="button" onClick={() => { setShowHome(false); setShowLogin(true); }}>I already have an account</button>
+            </div>
+            <div className="home-caption"><span>01 / PRIVATE BY DESIGN</span><span>02 / SIMPLE BY NATURE</span></div>
+          </div>
+          <div className="home-art" aria-label="Kinora identity card illustration">
+            <div className="art-ring ring-a"></div><div className="art-ring ring-b"></div>
+            <div className="identity-card"><small>IDENTITY / NO. 001</small><strong>K</strong><i></i><footer><span>YOUR DETAILS</span><span>YOUR CONTROL</span></footer></div>
+            <div className="art-label">A LITTLE MORE<br/><em>YOU.</em></div>
+          </div>
+        </section>
+        <section className="home-steps" id="how-it-works">
+          <article><b>01</b><strong>Tell us about you</strong><small>A few essential details to begin.</small></article>
+          <article><b>02</b><strong>Add your documents</strong><small>Upload clear, supported files.</small></article>
+          <article><b>03</b><strong>Verify and continue</strong><small>Confirm your email with a one-time code.</small></article>
+        </section>
+        <section className="home-promise" id="our-promise"><span className="eyebrow">THE KINORA PROMISE</span><h2>Clarity at every step.<br/><em>Confidence at the end.</em></h2><p>A focused process, a calm experience and secure authentication at every stage.</p></section>
+        <footer className="home-footer"><span>KINORA © 2026</span><span>YOUR IDENTITY, IN GOOD HANDS</span></footer>
+      </div>
+    );
+  }
+
+  // New account-created confirmation view
+  if (showSuccess) {
+    return (
+      <div className="page-container">
+        <main className="app-shell success-shell">
+          <RegistrationHeader />
+          <section className="content-panel success-panel">
+            <div className="success-symbol">✓</div>
+            <span className="eyebrow">ALL SET · EMAIL VERIFIED</span>
+            <h2>Your account is ready.</h2>
+            <p>Your email has been verified and your Kinora account is now active. Sign in to continue to your private space.</p>
+            <button className="primary-button" type="button" onClick={() => { setShowSuccess(false); setShowLogin(true); }}>Go to login <span>→</span></button>
+            <button className="home-login-link" type="button" onClick={() => { setShowSuccess(false); setShowHome(true); }}>Back to home</button>
+          </section>
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="page-container">
-      <div className="signup-card">
+      <main className="app-shell">
+        <RegistrationHeader />
 
         {showLogin ? (
-          <>
-            <h1>Welcome Back!</h1>
+          <section className="content-panel login-panel">
+            <div className="section-heading">
+              <span className="eyebrow">WELCOME BACK</span>
+              <h2>Login to your account</h2>
+              <p>Enter your registered email and password.</p>
+            </div>
 
-            <p className="subtitle">
-              Login to your account.
-            </p>
+            <form
+              className="form-grid single-column"
+              onSubmit={handleLoginSubmit(onLoginSubmit)}
+            >
+              <div className="field-group">
+                <label>Email Address</label>
+                <input
+                  type="email"
+                  placeholder="Enter your email"
+                  {...registerLogin('email')}
+                />
+                {loginErrors.email && (
+                  <p className="error">{loginErrors.email.message}</p>
+                )}
+              </div>
 
-            <form onSubmit={handleLoginSubmit(onLoginSubmit)}>
-              <label>Email Address</label>
+              <div className="field-group">
+                <label>Password</label>
+                <input
+                  type="password"
+                  placeholder="Enter your password"
+                  {...registerLogin('password')}
+                />
+                {loginErrors.password && (
+                  <p className="error">{loginErrors.password.message}</p>
+                )}
+              </div>
 
-              <input
-                type="email"
-                placeholder="Enter your email"
-                {...registerLogin('email')}
-              />
-
-              {loginErrors.email && (
-                <p className="error">{loginErrors.email.message}</p>
-              )}
-
-              <label>Password</label>
-
-              <input
-                type="password"
-                placeholder="Enter your password"
-                {...registerLogin('password')}
-              />
-
-              {loginErrors.password && (
-                <p className="error">{loginErrors.password.message}</p>
-              )}
-
-              <button type="submit">
-                Login
+              <button className="primary-button full-width" type="submit">
+                Login to Account <span>→</span>
               </button>
             </form>
 
@@ -585,334 +684,427 @@ const response = await fetch(
                 Create Account
               </a>
             </p>
-          </>
+          </section>
         ) : (
-          <>
-            <h1>Create Your Account</h1>
-
-            <p className="backend-status">
-              Backend: {backendStatus}
-            </p>
-
-            <div className="progress">
-              <span className={currentStep >= 1 ? 'active' : ''}>1</span>
-              <div className="progress-line"></div>
-              <span className={currentStep >= 2 ? 'active' : ''}>2</span>
-              <div className="progress-line"></div>
-              <span className={currentStep >= 3 ? 'active' : ''}>3</span>
+          <section className="content-panel">
+            <div className="status-row">
+              <span className="eyebrow">ACCOUNT REGISTRATION</span>
+              <span
+                className={`connection-status ${
+                  backendStatus.includes('failed') ? 'offline' : 'online'
+                }`}
+              >
+                <i />
+                {backendStatus.includes('failed')
+                  ? 'Backend offline'
+                  : backendStatus.includes('Checking')
+                    ? 'Checking connection'
+                    : 'Backend connected'}
+              </span>
             </div>
 
-            {currentStep === 1 ? (
+            <StepNavigation />
+
+            {currentStep === 1 && (
               <>
-                <p className="subtitle">
-                  Enter your personal information to get started.
-                </p>
-
-                <h2>Personal Information</h2>
-
-                <form onSubmit={handleSubmit(onSubmit)}>
-                  <label>Full Name</label>
-
-                  <input
-                    type="text"
-                    placeholder="Enter your full name"
-                    {...register('fullName')}
-                  />
-
-                  {errors.fullName && (
-                    <p className="error">{errors.fullName.message}</p>
-                  )}
-
-                  <label>Email Address</label>
-
-                  <input
-                    type="email"
-                    placeholder="Enter your email"
-                    {...register('email')}
-                  />
-
-                  {errors.email && (
-                    <p className="error">{errors.email.message}</p>
-                  )}
-
-                  <label>Mobile Number</label>
-
-                  <input
-                    type="tel"
-                    placeholder="Enter your mobile number"
-                    {...register('mobile')}
-                  />
-
-                  {errors.mobile && (
-                    <p className="error">{errors.mobile.message}</p>
-                  )}
-
-                  <label>Date of Birth</label>
-
-                  <input
-                    type="date"
-                    {...register('dateOfBirth')}
-                  />
-
-                  {errors.dateOfBirth && (
-                    <p className="error">{errors.dateOfBirth.message}</p>
-                  )}
-
-                  <label>Gender</label>
-
-                  <select {...register('gender')} defaultValue="">
-                    <option value="" disabled>Select gender</option>
-                    <option value="male">Male</option>
-                    <option value="female">Female</option>
-                    <option value="other">Other</option>
-                  </select>
-
-                  {errors.gender && (
-                    <p className="error">{errors.gender.message}</p>
-                  )}
-
-                  <label>Password</label>
-
-                  <input
-                    type="password"
-                    placeholder="Create a password"
-                    {...register('password')}
-                  />
-
-                  {errors.password && (
-                    <p className="error">{errors.password.message}</p>
-                  )}
-
-                  <p className="password-strength">
-                    Password strength:{' '}
-                    <strong>{getPasswordStrength()}</strong>
+                <div className="section-heading">
+                  <span className="eyebrow">STEP 01</span>
+                  <h2>Your Profile</h2>
+                  <p>
+                    Enter your personal information to create your account.
                   </p>
+                </div>
 
-                  <label>Confirm Password</label>
+                <form
+                  className="form-grid"
+                  onSubmit={handleSubmit(onSubmit)}
+                >
+                  <div className="field-group">
+                    <label>Full Name</label>
+                    <input
+                      type="text"
+                      placeholder="Enter your full name"
+                      {...register('fullName')}
+                    />
+                    {errors.fullName && (
+                      <p className="error">{errors.fullName.message}</p>
+                    )}
+                  </div>
 
-                  <input
-                    type="password"
-                    placeholder="Confirm your password"
-                    {...register('confirmPassword')}
-                  />
+                  <div className="field-group">
+                    <label>Email Address</label>
+                    <input
+                      type="email"
+                      placeholder="Enter your email"
+                      {...register('email')}
+                    />
+                    {errors.email && (
+                      <p className="error">{errors.email.message}</p>
+                    )}
+                  </div>
 
-                  {errors.confirmPassword && (
-                    <p className="error">{errors.confirmPassword.message}</p>
-                  )}
+                  <div className="field-group">
+                    <label>Mobile Number</label>
+                    <input
+                      type="tel"
+                      placeholder="Enter your mobile number"
+                      {...register('mobile')}
+                    />
+                    {errors.mobile && (
+                      <p className="error">{errors.mobile.message}</p>
+                    )}
+                  </div>
 
-                  <button type="submit">
-                    Continue
-                  </button>
+                  <div className="field-group">
+                    <label>Date of Birth</label>
+                    <input type="date" {...register('dateOfBirth')} />
+                    {errors.dateOfBirth && (
+                      <p className="error">{errors.dateOfBirth.message}</p>
+                    )}
+                  </div>
+
+                  <div className="field-group">
+                    <label>Gender</label>
+                    <select {...register('gender')} defaultValue="">
+                      <option value="" disabled>Select gender</option>
+                      <option value="male">Male</option>
+                      <option value="female">Female</option>
+                      <option value="other">Other</option>
+                    </select>
+                    {errors.gender && (
+                      <p className="error">{errors.gender.message}</p>
+                    )}
+                  </div>
+
+                  <div className="field-group">
+                    <label>Password</label>
+                    <input
+                      type="password"
+                      placeholder="Create a password"
+                      {...register('password')}
+                    />
+                    <div className="strength-row">
+                      <span>Password strength</span>
+                      <strong
+                        className={`strength-${getPasswordStrength()
+                          .toLowerCase()
+                          .replace(' ', '-')}`}
+                      >
+                        {getPasswordStrength()}
+                      </strong>
+                    </div>
+                    {errors.password && (
+                      <p className="error">{errors.password.message}</p>
+                    )}
+                  </div>
+
+                  <div className="field-group">
+                    <label>Confirm Password</label>
+                    <input
+                      type="password"
+                      placeholder="Confirm your password"
+                      {...register('confirmPassword')}
+                    />
+                    {errors.confirmPassword && (
+                      <p className="error">
+                        {errors.confirmPassword.message}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="form-actions full-width">
+                    <span className="action-note">
+                      Already have an account?{' '}
+                      <a
+                        href="#"
+                        onClick={(event) => {
+                          event.preventDefault();
+                          setShowLogin(true);
+                        }}
+                      >
+                        Login
+                      </a>
+                    </span>
+
+                    <button className="primary-button" type="submit">
+                      Next Step <span>→</span>
+                    </button>
+                  </div>
                 </form>
-
-                <p className="login-text">
-                  Already have an account?{' '}
-                  <a
-                    href="#"
-                    onClick={(event) => {
-                      event.preventDefault();
-                      setShowLogin(true);
-                    }}
-                  >
-                    Login
-                  </a>
-                </p>
               </>
-            ) : currentStep === 2 ? (
+            )}
+
+            {currentStep === 2 && (
               <>
-                <p className="subtitle">
-                  Upload your profile image and required documents.
-                </p>
+                <div className="section-heading">
+                  <span className="eyebrow">STEP 02</span>
+                  <h2>Upload Your Documents</h2>
+                  <p>
+                    Add a profile photo and the documents required to verify
+                    your identity.
+                  </p>
+                </div>
 
-                <h2>Profile & Documents</h2>
+                <div className="upload-grid">
+                  <div className="field-group upload-field">
+                    <label>
+                      Profile Photo <small>JPG or PNG · Max 5 MB</small>
+                    </label>
+                    <input
+                      type="file"
+                      accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+                      onChange={(event) => {
+                        const file = event.target.files?.[0] || null;
 
-                <label>Profile Image (JPG / PNG)</label>
-
-                <input
-                  type="file"
-                  accept=".jpg,.jpeg,.png,image/jpeg,image/png"
-                  onChange={(event) => {
-                    const file = event.target.files?.[0] || null;
-
-                    if (file && validateFile(file, ['image/jpeg', 'image/png'])) {
-                      setProfileImage(file);
-                    } else {
-                      setProfileImage(null);
-                      event.target.value = '';
-                    }
-                  }}
-                />
-
-                {profileImage && (
-                  <div>
-                    <p>{profileImage.name}</p>
-
-                    <img
-                      src={URL.createObjectURL(profileImage)}
-                      alt="Profile preview"
-                      style={{
-                        width: '120px',
-                        height: '120px',
-                        objectFit: 'cover',
-                        borderRadius: '50%',
+                        if (
+                          file &&
+                          validateFile(file, ['image/jpeg', 'image/png'])
+                        ) {
+                          setProfileImage(file);
+                        } else {
+                          setProfileImage(null);
+                          event.target.value = '';
+                        }
                       }}
                     />
 
-                    <button
-                      type="button"
-                      onClick={() => setProfileImage(null)}
-                    >
-                      Remove Image
-                    </button>
+                    {profileImage && (
+                      <div className="file-preview">
+                        <img
+                          src={URL.createObjectURL(profileImage)}
+                          alt="Profile preview"
+                        />
+                        <span>{profileImage.name}</span>
+                        <button
+                          type="button"
+                          className="text-button"
+                          onClick={() => setProfileImage(null)}
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    )}
                   </div>
-                )}
 
-                <label>Identity Proof (PDF / JPG / PNG)</label>
+                  <div className="field-group upload-field">
+                    <label>
+                      Identity Proof <small>PDF, JPG or PNG · Max 5 MB</small>
+                    </label>
+                    <input
+                      type="file"
+                      accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                      onChange={(event) => {
+                        const file = event.target.files?.[0] || null;
 
-                <input
-                  type="file"
-                  accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
-                  onChange={(event) => {
-                    const file = event.target.files?.[0] || null;
+                        if (
+                          file &&
+                          validateFile(file, [
+                            'application/pdf',
+                            'image/jpeg',
+                            'image/png',
+                          ])
+                        ) {
+                          setIdentityProof(file);
+                        } else {
+                          setIdentityProof(null);
+                          event.target.value = '';
+                        }
+                      }}
+                    />
 
-                    if (
-                      file &&
-                      validateFile(file, [
-                        'application/pdf',
-                        'image/jpeg',
-                        'image/png',
-                      ])
-                    ) {
-                      setIdentityProof(file);
-                    } else {
-                      setIdentityProof(null);
-                      event.target.value = '';
-                    }
-                  }}
-                />
+                    {identityProof && (
+                      <div className="file-preview">
+                        <span className="file-icon">PDF</span>
+                        <span>{identityProof.name}</span>
+                        <button
+                          type="button"
+                          className="text-button"
+                          onClick={() => setIdentityProof(null)}
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    )}
+                  </div>
 
-                {identityProof && (
-                  <p>
-                    {identityProof.name}{' '}
-                    <button
-                      type="button"
-                      onClick={() => setIdentityProof(null)}
-                    >
-                      Remove
-                    </button>
-                  </p>
-                )}
+                  <div className="field-group upload-field">
+                    <label>
+                      Address Proof <small>PDF, JPG or PNG · Max 5 MB</small>
+                    </label>
+                    <input
+                      type="file"
+                      accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                      onChange={(event) => {
+                        const file = event.target.files?.[0] || null;
 
-                <label>Address Proof (PDF / JPG / PNG)</label>
+                        if (
+                          file &&
+                          validateFile(file, [
+                            'application/pdf',
+                            'image/jpeg',
+                            'image/png',
+                          ])
+                        ) {
+                          setAddressProof(file);
+                        } else {
+                          setAddressProof(null);
+                          event.target.value = '';
+                        }
+                      }}
+                    />
 
-                <input
-                  type="file"
-                  accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
-                  onChange={(event) => {
-                    const file = event.target.files?.[0] || null;
+                    {addressProof && (
+                      <div className="file-preview">
+                        <span className="file-icon">FILE</span>
+                        <span>{addressProof.name}</span>
+                        <button
+                          type="button"
+                          className="text-button"
+                          onClick={() => setAddressProof(null)}
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    )}
+                  </div>
 
-                    if (
-                      file &&
-                      validateFile(file, [
-                        'application/pdf',
-                        'image/jpeg',
-                        'image/png',
-                      ])
-                    ) {
-                      setAddressProof(file);
-                    } else {
-                      setAddressProof(null);
-                      event.target.value = '';
-                    }
-                  }}
-                />
+                  <div className="field-group">
+                    <label>
+                      Short Bio <small>Optional</small>
+                    </label>
+                    <textarea
+                      placeholder="Tell us a little about yourself"
+                      value={bio}
+                      onChange={(event) => setBio(event.target.value)}
+                      rows={4}
+                    />
+                  </div>
+                </div>
 
-                {addressProof && (
-                  <p>
-                    {addressProof.name}{' '}
-                    <button
-                      type="button"
-                      onClick={() => setAddressProof(null)}
-                    >
-                      Remove
-                    </button>
-                  </p>
-                )}
+                <div className="form-actions">
+                  <button
+                    className="secondary-button"
+                    type="button"
+                    onClick={() => setCurrentStep(1)}
+                    disabled={uploadLoading}
+                  >
+                    ← Back
+                  </button>
 
-                <label>Short Bio</label>
-
-                <textarea
-                  placeholder="Write a short description about yourself"
-                  value={bio}
-                  onChange={(event) => setBio(event.target.value)}
-                  rows={4}
-                />
-
-                <button
-                  type="button"
-                  onClick={handleDocumentUpload}
-                  disabled={uploadLoading}
-                >
-                  {uploadLoading ? 'Uploading...' : 'Upload Documents'}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setCurrentStep(1)}
-                  disabled={uploadLoading}
-                >
-                  Back
-                </button>
-              </>
-            ) : (
-              <>
-                <h2>Step 3 - OTP Verification</h2>
-
-                <p className="subtitle">
-                  Enter the 6-digit OTP sent to {signupEmail}.
-                </p>
-
-                {otpMessage && <p>{otpMessage}</p>}
-
-                <label htmlFor="signup-otp">Enter OTP</label>
-                <input
-                  id="signup-otp"
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  maxLength={6}
-                  placeholder="Enter 6-digit OTP"
-                  value={otp}
-                  onChange={(event) =>
-                    setOtp(event.target.value.replace(/\D/g, '').slice(0, 6))
-                  }
-                />
-
-                <button
-                  type="button"
-                  onClick={verifyOtp}
-                  disabled={otpLoading || otp.length !== 6}
-                >
-                  {otpLoading ? 'Please wait...' : 'Verify OTP'}
-                </button>
-
-                <button type="button" onClick={sendOtp} disabled={otpLoading}>
-                  Resend OTP
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setCurrentStep(2)}
-                  disabled={otpLoading}
-                >
-                  Back
-                </button>
+                  <button
+                    className="primary-button"
+                    type="button"
+                    onClick={handleDocumentUpload}
+                    disabled={uploadLoading}
+                  >
+                    {uploadLoading ? 'Uploading...' : 'Upload & Continue →'}
+                  </button>
+                </div>
               </>
             )}
-          </>
+
+            {currentStep === 3 && (
+              <>
+                <div className="section-heading">
+                  <span className="eyebrow">STEP 03</span>
+                  <h2>Verify Your Email</h2>
+                  <p>
+                    Enter the six-digit verification code sent to{' '}
+                    <strong>{signupEmail}</strong>.
+                  </p>
+                </div>
+
+                {otpMessage && (
+                  <p className="success-message">{otpMessage}</p>
+                )}
+
+                <div className="otp-area">
+                  <div
+                    className="otp-boxes"
+                    aria-label="Six digit verification code"
+                  >
+                    {Array.from({ length: 6 }, (_, index) => (
+                      <input
+                        key={index}
+                        aria-label={`OTP digit ${index + 1}`}
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={1}
+                        value={otp[index] || ''}
+                        onChange={(event) => {
+                          const digit = event.target.value
+                            .replace(/\D/g, '')
+                            .slice(-1);
+
+                          const next = otp.split('');
+                          next[index] = digit;
+                          setOtp(next.join('').slice(0, 6));
+
+                          if (digit) {
+                            (
+                              event.currentTarget
+                                .nextElementSibling as HTMLInputElement | null
+                            )?.focus();
+                          }
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Backspace' && !otp[index]) {
+                            (
+                              event.currentTarget
+                                .previousElementSibling as HTMLInputElement | null
+                            )?.focus();
+                          }
+                        }}
+                      />
+                    ))}
+                  </div>
+
+                  <p className="otp-hint">
+                    The code expires after 5 minutes. Check your inbox and
+                    spam folder.
+                  </p>
+                </div>
+
+                <div className="form-actions otp-actions">
+                  <button
+                    className="secondary-button"
+                    type="button"
+                    onClick={() => setCurrentStep(2)}
+                    disabled={otpLoading}
+                  >
+                    ← Back
+                  </button>
+
+                  <button
+                    className="primary-button"
+                    type="button"
+                    onClick={verifyOtp}
+                    disabled={otpLoading || otp.length !== 6}
+                  >
+                    {otpLoading ? 'Verifying...' : 'Verify & Activate →'}
+                  </button>
+                </div>
+
+                <p className="resend-row">
+                  Didn't receive the code?{' '}
+                  <button
+                    type="button"
+                    className="text-button"
+                    onClick={sendOtp}
+                    disabled={otpLoading}
+                  >
+                    Resend OTP
+                  </button>
+                </p>
+              </>
+            )}
+          </section>
         )}
 
-      </div>
+        <footer className="app-footer">
+          KINORA · Private by design · Simple by nature
+        </footer>
+      </main>
     </div>
   );
 }

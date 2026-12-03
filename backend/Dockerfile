@@ -13,7 +13,7 @@ RUN npm ci
 
 # Copy application source
 COPY . .
-
+ENV DATABASE_URL="postgresql://postgres:postgres@database:5432/signup_login_db"
 # Generate Prisma Client
 RUN npx prisma generate
 
