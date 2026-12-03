@@ -49,6 +49,21 @@ export class AuthController {
     return this.authService.login(loginDto);
   }
 
+
+    // Secure Logout
+  @Post('logout')
+  @UseGuards(JwtAuthGuard)
+  async logout(@Req() request: any) {
+    if (request.user.tokenType === 'signup-upload') {
+      throw new UnauthorizedException(
+        'Please login before logging out.',
+      );
+    }
+
+    const userId = Number(request.user.sub);
+
+    return this.authService.logout(userId);
+  }
   @Post('verify-otp')
   async verifyOtp(@Body() verifyOtpDto: VerifyOtpDto) {
     return this.otpService.verifyOtp(

@@ -470,17 +470,45 @@ function App() {
     }
   };
 
-  // Logout
-  const handleLogout = () => {
-    localStorage.removeItem('accessToken');
-    setIsLoggedIn(false);
-    setShowLogin(true);
-    setShowHome(false);
-    setShowSuccess(false);
-    setProfile(null);
-    setProfileError('');
+  // Secure Logout
+  const handleLogout = async () => {
+    const token = localStorage.getItem('accessToken');
+    let serverLogoutSuccessful = false;
 
-    alert('You have been logged out successfully!');
+    try {
+      if (token) {
+        const response = await fetch('http://localhost:3000/auth/logout', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+
+        if (!response.ok) {
+          throw new Error('Server logout failed');
+        }
+
+        serverLogoutSuccessful = true;
+      }
+    } catch (error) {
+      console.error('Logout error:', error);
+    } finally {
+      localStorage.removeItem('accessToken');
+      setIsLoggedIn(false);
+      setShowLogin(true);
+      setShowHome(false);
+      setShowSuccess(false);
+      setProfile(null);
+      setProfileError('');
+    }
+
+    if (serverLogoutSuccessful || !token) {
+      alert('You have been logged out successfully!');
+    } else {
+      alert(
+        'You are logged out on this device, but server-side logout could not be confirmed. Please try again when the backend is available.',
+      );
+    }
   };
 
   // Shared registration header

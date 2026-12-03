@@ -64,6 +64,7 @@ export class AuthService {
         mobile: true,
         isVerified: true,
         createdAt: true,
+        tokenVersion: true,
       },
     });
 
@@ -72,6 +73,7 @@ export class AuthService {
       {
         sub: user.id,
         email: user.email,
+        tokenVersion: user.tokenVersion,
         tokenType: 'signup-upload',
       },
       {
@@ -158,6 +160,7 @@ export class AuthService {
     const payload = {
       sub: user.id,
       email: user.email,
+      tokenVersion: user.tokenVersion,
     };
 
     const accessToken = await this.jwtService.signAsync(payload);
@@ -175,6 +178,22 @@ export class AuthService {
     };
   }
 
+  // Secure Logout
+async logout(userId: number) {
+  await this.prisma.user.update({
+    where: { id: userId },
+    data: {
+      tokenVersion: {
+        increment: 1,
+      },
+    },
+  });
+
+  return {
+    success: true,
+    message: 'Logged out successfully',
+  };
+}
   // Get Profile
   async getProfile(userId: number) {
     const user = await this.prisma.user.findUnique({
